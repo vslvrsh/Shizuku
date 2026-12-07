@@ -3,10 +3,10 @@ package moe.shizuku.manager.utils
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.RemoteException
-import rikka.hidden.compat.PermissionManagerApis
-import rikka.hidden.compat.UserManagerApis
+import moe.shizuku.common.util.DiscoveryCompat
 import rikka.hidden.compat.util.SystemServiceBinder
 import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.server.util.Android17Compat
 import rikka.shizuku.server.util.InstalledPackagesCompat
 
 object ShizukuSystemApis {
@@ -23,8 +23,8 @@ object ShizukuSystemApis {
         return if (!ShizukuStateMachine.isRunning()) {
             arrayListOf(UserInfoCompat(UserHandleCompat.myUserId(), "Owner"))
         } else try {
-            val list = UserManagerApis.getUsers(true, true, true)
-            val users: MutableList<UserInfoCompat> = ArrayList<UserInfoCompat>()
+            val list = DiscoveryCompat.getUsers(true)
+            val users: MutableList<UserInfoCompat> = ArrayList()
             for (ui in list) {
                 users.add(UserInfoCompat(ui.id, ui.name))
             }
@@ -66,10 +66,8 @@ object ShizukuSystemApis {
     fun checkPermission(permName: String, pkgName: String, userId: Int): Int {
         return if (!ShizukuStateMachine.isRunning()) {
             PackageManager.PERMISSION_DENIED
-        } else try {
-            PermissionManagerApis.checkPermission(permName, pkgName, userId)
-        } catch (tr: RemoteException) {
-            throw RuntimeException(tr.message, tr)
+        } else {
+            Android17Compat.checkPermission(permName, pkgName, userId)
         }
     }
 
@@ -78,7 +76,7 @@ object ShizukuSystemApis {
             return
         }
         try {
-            PermissionManagerApis.grantRuntimePermission(packageName, permissionName, userId)
+            Android17Compat.grantRuntimePermission(packageName, permissionName, userId)
         } catch (tr: RemoteException) {
             throw RuntimeException(tr.message, tr)
         }
@@ -89,7 +87,7 @@ object ShizukuSystemApis {
             return
         }
         try {
-            PermissionManagerApis.revokeRuntimePermission(packageName, permissionName, userId)
+            Android17Compat.revokeRuntimePermission(packageName, permissionName, userId)
         } catch (tr: RemoteException) {
             throw RuntimeException(tr.message, tr)
         }

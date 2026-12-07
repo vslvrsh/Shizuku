@@ -1,16 +1,17 @@
 package moe.shizuku.manager.home
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Application
 import android.app.Dialog
-import android.content.ActivityNotFoundException
-import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Build.VERSION_CODES
 import android.os.Bundle
-import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
@@ -40,6 +41,17 @@ class AdbPairDialogFragment : DialogFragment() {
 
     private val viewModel: ViewModel by activityViewModels()
 
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            viewModel.startDiscovery()
+        }
+
+    private fun localNetworkPermission(): String? = when {
+        Build.VERSION.SDK_INT >= 37 -> "android.permission.ACCESS_LOCAL_NETWORK"
+        Build.VERSION.SDK_INT >= 36 -> Manifest.permission.NEARBY_WIFI_DEVICES
+        else -> null
+    }
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val context = requireContext()
         binding = AdbPairDialogBinding.inflate(LayoutInflater.from(context))
@@ -58,6 +70,15 @@ class AdbPairDialogFragment : DialogFragment() {
     }
 
     private fun onDialogShow(dialog: AlertDialog) {
+        val permission = localNetworkPermission()
+        if (permission != null &&
+            requireContext().checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
+        ) {
+            localNetworkPermissionLauncher.launch(permission)
+        } else {
+            viewModel.startDiscovery()
+        }
+
         binding.pairingCode.editText!!.doAfterTextChanged {
             binding.pairingCode.error = null
         }
@@ -172,8 +193,13 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
         _port.postValue(it.second)
     }
 
-    init {
-        adbMdns.start()
+    private var discoveryStarted = false
+
+    fun startDiscovery() {
+        if (!discoveryStarted) {
+            discoveryStarted = true
+            adbMdns.start()
+        }
     }
 
     fun run(port: Int, password: String) {
@@ -188,8 +214,8 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
-            AdbPairingClient(host, port, password, key).runCatching {
-                start()
+            runCatching {
+                AdbPairingClient(host, port, password, key).use { it.start() }
             }.onFailure {
                 _result.postValue(it)
                 it.printStackTrace()
@@ -203,6 +229,9 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
-        adbMdns.stop()
+        if (discoveryStarted) {
+            adbMdns.stop()
+            discoveryStarted = false
+        }
     }
 }

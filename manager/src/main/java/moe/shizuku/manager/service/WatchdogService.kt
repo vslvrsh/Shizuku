@@ -39,6 +39,7 @@ class WatchdogService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "ACTION_STOP_SERVICE") {
+            ShizukuSettings.setWatchdog(applicationContext, false)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -54,13 +55,22 @@ class WatchdogService : Service() {
                 buildNotification()
             )
         }
+
+        // Recover if manager process was restarted while shizuku_server was already absent
+        val currentState = ShizukuStateMachine.get()
+        if (currentState != ShizukuStateMachine.State.STARTING &&
+            currentState != ShizukuStateMachine.State.STOPPING &&
+            ShizukuStateMachine.update() != ShizukuStateMachine.State.RUNNING
+        ) {
+            ShizukuReceiverStarter.start(applicationContext)
+        }
+
         return START_STICKY
     }
 
     override fun onDestroy() {
         ShizukuStateMachine.removeListener(stateListener)
         isRunning.set(false)
-        ShizukuSettings.setWatchdog(applicationContext, false)
         super.onDestroy()
     }
 

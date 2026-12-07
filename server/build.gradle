@@ -9,6 +9,9 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    kotlinOptions {
+        jvmTarget = "21"
+    }
     defaultConfig {
         buildConfigField "String", "MANAGER_APPLICATION_ID", "\"${project(':manager').android.defaultConfig.applicationId}\""
     }
@@ -20,7 +23,7 @@ dependencies {
     api "dev.rikka.rikkax.parcelablelist:parcelablelist:2.0.1"
 
     implementation project(":aidl")
-    implementation project(":common")
+    api project(":common")
     implementation project(":shared")
     compileOnly project(":provider")
     implementation project(":starter")

@@ -4,16 +4,11 @@
 
 An Android app that allows other apps to use system-level APIs that require ADB/root privileges.
 
-**I'm pausing maintenance for the time being, I simply haven't had time to work on this and it was a side project.**
+**Community maintenance fork of [thedjchi/Shizuku](https://github.com/thedjchi/Shizuku) (preserving 100% of `thedjchi` features & UI) with compatibility and crash fixes for Android 17 QPR1–QPR3 (`DP11`) and Android 18 (`API 38+`).**
 
-[![Stars](https://img.shields.io/github/stars/thedjchi/Shizuku?style=for-the-badge&color=bfb330&labelColor=807820&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHRpdGxlPnN0YXI8L3RpdGxlPjxwYXRoIGQ9Ik0xMiwxNy4yN0wxOC4xOCwyMUwxNi41NCwxMy45N0wyMiw5LjI0TDE0LjgxLDguNjJMMTIsMkw5LjE5LDguNjJMMiw5LjI0TDcuNDUsMTMuOTdMNS44MiwyMUwxMiwxNy4yN1oiIGZpbGw9IndoaXRlIiAvPjwvc3ZnPg==)](https://github.com/thedjchi/Shizuku/stargazers)
-[![Downloads](https://img.shields.io/github/downloads/thedjchi/Shizuku/total?style=for-the-badge&color=bf7830&labelColor=805020&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHRpdGxlPmRvd25sb2FkPC90aXRsZT48cGF0aCBkPSJNNSwyMEgxOVYxOEg1TTE5LDlIMTVWM0g5VjlINUwxMiwxNkwxOSw5WiIgZmlsbD0id2hpdGUiIC8+PC9zdmc+)](https://github.com/thedjchi/Shizuku/releases)
-
-[![Latest Stable](https://img.shields.io/github/v/release/thedjchi/Shizuku?style=for-the-badge&color=3060bf&labelColor=204080&label=Latest%20Stable&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjZTNlM2UzIj48cGF0aCBkPSJNNDQwLTgycS03Ni04LTE0MS41LTQxLjV0LTExNC04N1ExMzYtMjY0IDEwOC0zMzNUODAtNDgwcTAtOTEgMzYuNS0xNjhUMjE2LTc4MGgtOTZ2LTgwaDI0MHYyNDBoLTgwdi0xMDlxLTU1IDQ0LTg3LjUgMTA4LjVUMTYwLTQ4MHEwIDEyMyA4MC41IDIxMi41VDQ0MC0xNjN2ODFabS0xNy0yMTRMMjU0LTQ2Nmw1Ni01NiAxMTMgMTEzIDIyNy0yMjcgNTYgNTctMjgzIDI4M1ptMTc3IDE5NnYtMjQwaDgwdjEwOXE1NS00NSA4Ny41LTEwOVQ4MDAtNDgwcTAtMTIzLTgwLjUtMjEyLjVUNTIwLTc5N3YtODFxMTUyIDE1IDI1NiAxMjh0MTA0IDI3MHEwIDkxLTM2LjUgMTY4VDc0NC0xODBoOTZ2ODBINjAwWiIvPjwvc3ZnPg==)](https://github.com/thedjchi/Shizuku/releases/latest?q=prerelease%3Afalse&expanded=true)
-[![Latest Beta](https://img.shields.io/github/v/release/thedjchi/Shizuku?sort=semver&style=for-the-badge&color=30bf60&labelColor=208040&label=Latest%20Beta&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjZTNlM2UzIj48cGF0aCBkPSJNMjAwLTEyMHEtNTEgMC03Mi41LTQ1LjVUMTM4LTI1MGwyMjItMjcwdi0yNDBoLTQwcS0xNyAwLTI4LjUtMTEuNVQyODAtODAwcTAtMTcgMTEuNS0yOC41VDMyMC04NDBoMzIwcTE3IDAgMjguNSAxMS41VDY4MC04MDBxMCAxNy0xMS41IDI4LjVUNjQwLTc2MGgtNDB2MjQwbDIyMiAyNzBxMzIgMzkgMTAuNSA4NC41VDc2MC0xMjBIMjAwWm04MC0xMjBoNDAwTDU0NC00MDBINDE2TDI4MC0yNDBabS04MCA0MGg1NjBMNTIwLTQ5MnYtMjY4aC04MHYyNjhMMjAwLTIwMFptMjgwLTI4MFoiLz48L3N2Zz4=)](https://github.com/thedjchi/Shizuku/releases)
-
-[![Bug Reports](https://img.shields.io/github/issues-search/thedjchi/Shizuku?query=label%3Abug%20state%3Aopen&style=for-the-badge&color=bf3030&labelColor=802020&label=Bug%20Reports)](https://github.com/thedjchi/Shizuku/issues?q=is%3Aissue%20state%3Aopen%20label%3Abug)
-[![Feature Requests](https://img.shields.io/github/issues-search/thedjchi/Shizuku?query=label%3Aenhancement%20state%3Aopen&style=for-the-badge&color=30a7bf&labelColor=207080&label=Feature%20Requests)](https://github.com/thedjchi/Shizuku/issues?q=is%3Aissue%20state%3Aopen%20label%3Aenhancement)
+[![Latest Stable](https://img.shields.io/github/v/release/vslvrsh/Shizuku?style=for-the-badge&color=3060bf&labelColor=204080&label=Latest%20Release)](https://github.com/vslvrsh/Shizuku/releases/latest)
+[![Stars](https://img.shields.io/github/stars/vslvrsh/Shizuku?style=for-the-badge&color=bfb330&labelColor=807820)](https://github.com/vslvrsh/Shizuku/stargazers)
+[![Issues](https://img.shields.io/github/issues/vslvrsh/Shizuku?style=for-the-badge&color=bf3030&labelColor=802020)](https://github.com/vslvrsh/Shizuku/issues)
 
 [![Translate on Crowdin](https://img.shields.io/badge/Translate%20on%20Crowdin-2e3340?style=for-the-badge&logo=crowdin&logoColor=ffffff)](https://crowdin.com/project/shizuku)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-bfb330?style=for-the-badge&logo=buymeacoffee&logoColor=ffffff)](https://www.buymeacoffee.com/thedjchi)
@@ -22,13 +17,22 @@ An Android app that allows other apps to use system-level APIs that require ADB/
 
 ## ⚠️ Disclaimer
 
-This is a **FORK** of Shizuku. If you are looking for the original version, please visit the [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) repository.
+This is a **FORK** of [thedjchi/Shizuku](https://github.com/thedjchi/Shizuku) (which itself forks [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)), preserving the exact functionality of `thedjchi/Shizuku` while fixing Android 17 QPR / Android 18 crashes, hidden-API breaks, and daemon recovery bugs.
+
+> **Note when migrating from official / `thedjchi` builds:** Because this fork is signed with its own persistent release key, uninstall any existing Shizuku build **once** before installing for the first time. Subsequent updates from [vslvrsh/Shizuku Releases](https://github.com/vslvrsh/Shizuku/releases) (or via In-App Updates) install directly on top without uninstalling.
 
 ## ⬇️ Download
 
-Get the latest [stable](https://github.com/thedjchi/Shizuku/releases/latest) or [beta](https://github.com/thedjchi/Shizuku/releases) version.
+Get the latest signed release from [GitHub Releases](https://github.com/vslvrsh/Shizuku/releases/latest).
 
-All versions are distributed via [GitHub Releases](https://github.com/thedjchi/Shizuku/releases).
+## 🛠️ Android 17 QPR & Android 18 Fixes Included
+
+* **Fixed `MANAGE_DEBUGGING` startup crash on Android 17 QPR3 Beta (`DP11`) & Android 18:** writing `adb_wifi_enabled` / `adb_enabled` / `adb_allowed_connection_time` via `Settings.Global` now safely catches `SecurityException` and connects to active Wireless Debugging / TCP ports without crashing, while skipping redundant writes that previously restarted `adbd` on Samsung devices.
+* **Fixed false "USB debugging is not enabled" block on Android 17+ / 18:** accounts for Android 17+ redacting `Settings.Global.ADB_ENABLED` to `0` for non-system apps.
+* **Fixed repeated "Choose a device to connect" Local Network picker (`ACCESS_LOCAL_NETWORK`):** requests `ACCESS_LOCAL_NETWORK` (SDK 37+) / `NEARBY_WIFI_DEVICES` (SDK 36) on normal wireless ADB start (`AdbDialogFragment`) and legacy/multi-window pairing (`AdbPairDialogFragment`), and auto-grants it to the manager once `shizuku_server` starts.
+* **Fixed package & multi-user enumeration on Android 17 QPR / Android 18:** reflectively resolves `IPackageManager.getInstalledPackages` (`PackageInfoList` / `ParceledListSlice`) and both `IUserManager.getUsers(boolean)` and `getUsers(boolean, boolean, boolean)` signatures via `SystemServiceBinder`, plus `deviceId` / `persistentDeviceId` signatures in `IPermissionManager`.
+* **Android 18 ART & Mainline TLS pairing hardening:** ensures single-shot `HiddenApiBypass` execution per process (avoiding duplicate `VMRuntime.setHiddenApiExemptions` warnings/restrictions on Android 18) with R8 keep rules, switches `AdbPairingClient` to public `SSLSockets.exportKeyingMaterial` on API 31+, and closes native `PairingContext` & sockets after pairing.
+* **Daemon & Watchdog stability fixes:** fixes `WatchdogService` resetting its preference on process death and recovers when `shizuku_server` died before manager restart; fixes `SocketTimeoutException` retry in `AdbStarter`, duplicate `attachApplication` NPE, runtime permission revocation, and root/multi-user exit status `50`.
 
 ## ✨ Added Features
 

@@ -13,6 +13,7 @@ import static rikka.shizuku.ShizukuApiConstants.REQUEST_PERMISSION_REPLY_ALLOWED
 import static rikka.shizuku.ShizukuApiConstants.REQUEST_PERMISSION_REPLY_IS_ONETIME;
 import static rikka.shizuku.server.ServerConstants.PERMISSION;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.IContentProvider;
 import android.content.Intent;
@@ -22,6 +23,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.UserInfo;
 import android.ddm.DdmHandleAppName;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -45,7 +47,10 @@ import java.util.stream.Stream;
 import kotlin.collections.ArraysKt;
 import moe.shizuku.api.BinderContainer;
 import moe.shizuku.common.util.BuildUtils;
+import moe.shizuku.common.util.DiscoveryCompat;
+import moe.shizuku.common.util.HiddenApiHelper;
 import moe.shizuku.common.util.OsUtils;
+import moe.shizuku.server.BuildConfig;
 import moe.shizuku.server.IShizukuApplication;
 import rikka.hidden.compat.ActivityManagerApis;
 import rikka.hidden.compat.DeviceIdleControllerApis;
@@ -82,15 +87,21 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 packageName = dirName;
             }
 
+            if (packageName == null || !packageName.contains(".")) {
+                packageName = BuildConfig.MANAGER_APPLICATION_ID;
+            }
+
             LOGGER.i("Manager package name is " + packageName);
         } catch (Throwable tr) {
-            LOGGER.w("Couldn't get manager package name from CLASSPATH", tr);
+            LOGGER.w("Couldn't get manager package name from CLASSPATH, using fallback", tr);
+            packageName = BuildConfig.MANAGER_APPLICATION_ID;
         }
         MANAGER_APPLICATION_ID = packageName;
     }
 
 
     public static void main(String[] args) {
+        HiddenApiHelper.exemptAll();
         DdmHandleAppName.setAppName("shizuku_server", 0);
         RishConfig.setLibraryPath(System.getProperty("shizuku.library.path"));
 
@@ -111,7 +122,16 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     public static ApplicationInfo getManagerApplicationInfo() {
-        return Android17Compat.getApplicationInfo(MANAGER_APPLICATION_ID, 0, 0);
+        ApplicationInfo ai = Android17Compat.getApplicationInfo(MANAGER_APPLICATION_ID, 0, 0);
+        if (ai != null) return ai;
+        ai = Android17Compat.getApplicationInfo(MANAGER_APPLICATION_ID, PackageManager.MATCH_UNINSTALLED_PACKAGES, 0);
+        if (ai != null) return ai;
+        for (int userId : DiscoveryCompat.getUserIdsNoThrow()) {
+            if (userId == 0) continue;
+            ai = Android17Compat.getApplicationInfo(MANAGER_APPLICATION_ID, 0, userId);
+            if (ai != null) return ai;
+        }
+        return null;
     }
 
     @SuppressWarnings({"FieldCanBeLocal"})
@@ -139,7 +159,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
 
         assert ai != null;
-        managerAppId = ai.uid;
+        managerAppId = UserHandleCompat.getAppId(ai.uid);
 
         configManager = getConfigManager();
         clientManager = getClientManager();
@@ -240,7 +260,8 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         isManager = MANAGER_APPLICATION_ID.equals(requestPackageName);
 
-        if (clientManager.findClient(callingUid, callingPid) == null) {
+        clientRecord = clientManager.findClient(callingUid, callingPid);
+        if (clientRecord == null) {
             synchronized (this) {
                 clientRecord = clientManager.addClient(callingUid, callingPid, application, requestPackageName, apiVersion);
             }
@@ -270,11 +291,26 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             reply.putBoolean(BIND_APPLICATION_PERMISSION_GRANTED, Objects.requireNonNull(clientRecord).allowed);
             reply.putBoolean(BIND_APPLICATION_SHOULD_SHOW_REQUEST_PERMISSION_RATIONALE, false);
         } else {
+            int managerUserId = UserHandleCompat.getUserId(callingUid);
             try {
                 Android17Compat.grantRuntimePermission(MANAGER_APPLICATION_ID,
-                        WRITE_SECURE_SETTINGS, UserHandleCompat.getUserId(callingUid));
-            } catch (RemoteException e) {
+                        WRITE_SECURE_SETTINGS, managerUserId);
+            } catch (Throwable e) {
                 LOGGER.w(e, "grant WRITE_SECURE_SETTINGS");
+            }
+            if (Build.VERSION.SDK_INT >= 36) {
+                try {
+                    Android17Compat.grantRuntimePermission(MANAGER_APPLICATION_ID,
+                            Manifest.permission.NEARBY_WIFI_DEVICES, managerUserId);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 37) {
+                try {
+                    Android17Compat.grantRuntimePermission(MANAGER_APPLICATION_ID,
+                            "android.permission.ACCESS_LOCAL_NETWORK", managerUserId);
+                } catch (Throwable ignored) {
+                }
             }
         }
         try {
@@ -292,10 +328,15 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
 
         PackageInfo pi = Android17Compat.getPackageInfo(MANAGER_APPLICATION_ID, 0, userId);
-        UserInfo userInfo = UserManagerApis.getUserInfo(userId);
-        boolean isWorkProfileUser = BuildUtils.atLeast30() ?
+        UserInfo userInfo = null;
+        try {
+            userInfo = UserManagerApis.getUserInfo(userId);
+        } catch (Throwable tr) {
+            LOGGER.w(tr, "getUserInfo(%d)", userId);
+        }
+        boolean isWorkProfileUser = userInfo != null && (BuildUtils.atLeast30() ?
                 "android.os.usertype.profile.MANAGED".equals(userInfo.userType) :
-                (userInfo.flags & UserInfo.FLAG_MANAGED_PROFILE) != 0;
+                (userInfo.flags & UserInfo.FLAG_MANAGED_PROFILE) != 0);
         if (pi == null && !isWorkProfileUser) {
             LOGGER.w("Manager not found in non work profile user %d. Revoke permission", userId);
             clientRecord.dispatchRequestPermissionResult(requestCode, false);
@@ -347,7 +388,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
         }
 
-        if (!onetime && allowed) {
+        if (!onetime) {
             int userId = UserHandleCompat.getUserId(requestUid);
 
             for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(requestUid)) {
@@ -454,7 +495,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         List<PackageInfo> list = new ArrayList<>();
         List<Integer> users = new ArrayList<>();
         if (userId == -1) {
-            users.addAll(UserManagerApis.getUserIdsNoThrow());
+            users.addAll(DiscoveryCompat.getUserIdsNoThrow());
         } else {
             users.add(userId);
         }
@@ -502,7 +543,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     void sendBinderToClient() {
-        for (int userId : UserManagerApis.getUserIdsNoThrow()) {
+        for (int userId : DiscoveryCompat.getUserIdsNoThrow()) {
             sendBinderToClient(this, userId);
         }
     }
@@ -534,7 +575,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     private static void sendBinderToManager(Binder binder) {
-        for (int userId : UserManagerApis.getUserIdsNoThrow()) {
+        for (int userId : DiscoveryCompat.getUserIdsNoThrow()) {
             sendBinderToManager(binder, userId);
         }
     }

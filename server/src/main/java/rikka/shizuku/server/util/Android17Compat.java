@@ -1,102 +1,138 @@
 package rikka.shizuku.server.util;
 
 import android.content.pm.ApplicationInfo;
+import android.content.pm.IPackageManager;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.os.IBinder;
+import android.os.IInterface;
 import android.os.RemoteException;
-import android.os.ServiceManager;
 import android.util.Log;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.List;
 
 import rikka.hidden.compat.PackageManagerApis;
 import rikka.hidden.compat.PermissionManagerApis;
+import rikka.hidden.compat.util.SystemServiceBinder;
 
 public class Android17Compat {
 
     private static final String TAG = "ShizukuAndroid17Compat";
     private static final int DEVICE_ID_DEFAULT = 0;
+    private static final String PERSISTENT_DEVICE_ID_DEFAULT = "default:0";
 
-    private static volatile Object sPackageManager;
+    private static final SystemServiceBinder<IPackageManager> PACKAGE_MANAGER =
+            new SystemServiceBinder<>("package", IPackageManager.Stub::asInterface);
+
+    private static final SystemServiceBinder<IInterface> PERMISSION_MANAGER =
+            new SystemServiceBinder<>("permissionmgr", Android17Compat::asPermissionManagerInterface);
+
     private static volatile Method sGetPackageInfoMethod;
     private static volatile Method sGetApplicationInfoMethod;
-
-    private static volatile Object sPermissionManager;
     private static volatile Method sGrantRuntimePermissionMethod;
     private static volatile Method sRevokeRuntimePermissionMethod;
     private static volatile Method sCheckPermissionMethod;
     private static volatile Method sCheckPermissionUidMethod;
 
-    private static synchronized Object getPackageManager() throws Exception {
-        if (sPackageManager == null) {
-            IBinder binder = ServiceManager.getService("package");
-            Class<?> stubClass = Class.forName("android.content.pm.IPackageManager$Stub");
-            sPackageManager = stubClass.getDeclaredMethod("asInterface", IBinder.class).invoke(null, binder);
+    private static IInterface asPermissionManagerInterface(IBinder binder) {
+        if (binder == null) return null;
+        try {
+            Class<?> stubClass = Class.forName("android.permission.IPermissionManager$Stub");
+            return (IInterface) stubClass.getDeclaredMethod("asInterface", IBinder.class).invoke(null, binder);
+        } catch (Throwable e) {
+            Log.e(TAG, "Failed to resolve IPermissionManager$Stub", e);
+            return null;
         }
-        return sPackageManager;
     }
 
-    private static synchronized Object getPermissionManager() throws Exception {
-        if (sPermissionManager == null) {
-            IBinder binder = ServiceManager.getService("permissionmgr");
-            Class<?> stubClass = Class.forName("android.permission.IPermissionManager$Stub");
-            sPermissionManager = stubClass.getDeclaredMethod("asInterface", IBinder.class).invoke(null, binder);
-        }
-        return sPermissionManager;
+    private static Object getPackageManager() {
+        return PACKAGE_MANAGER.get();
+    }
+
+    private static Object getPermissionManager() {
+        return PERMISSION_MANAGER.get();
     }
 
     public static PackageInfo getPackageInfo(String packageName, long flags, int userId) {
         try {
-            return PackageManagerApis.getPackageInfoNoThrow(packageName, flags, userId);
-        } catch (NoSuchMethodError e) {
-            try {
-                Object pm = getPackageManager();
-                if (sGetPackageInfoMethod == null) {
-                    synchronized (Android17Compat.class) {
+            PackageInfo info = PackageManagerApis.getPackageInfo(packageName, flags, userId);
+            if (info != null) return info;
+        } catch (Throwable ignored) {
+        }
+
+        try {
+            Object pm = getPackageManager();
+            if (pm == null) return null;
+            if (sGetPackageInfoMethod == null) {
+                synchronized (Android17Compat.class) {
+                    if (sGetPackageInfoMethod == null) {
+                        sGetPackageInfoMethod = findMethod(pm, "getPackageInfo", String.class, long.class);
                         if (sGetPackageInfoMethod == null) {
-                            sGetPackageInfoMethod = findMethod(pm, "getPackageInfo", String.class, long.class);
+                            sGetPackageInfoMethod = findMethod(pm, "getPackageInfo", String.class, int.class);
                         }
                     }
                 }
-                if (sGetPackageInfoMethod != null) {
-                    return (PackageInfo) invokeMethod(pm, sGetPackageInfoMethod, packageName, flags, userId);
-                }
-            } catch (Throwable ex) {
-                Log.e(TAG, "Android 17 fallback for getPackageInfo failed", ex);
             }
-            return null;
+            if (sGetPackageInfoMethod != null) {
+                Object flagArg = sGetPackageInfoMethod.getParameterTypes()[1] == long.class ? flags : (int) flags;
+                return (PackageInfo) invokeWithUserAndDevice(pm, sGetPackageInfoMethod, new Object[]{packageName, flagArg}, userId);
+            }
+        } catch (Throwable ex) {
+            Log.e(TAG, "Fallback for getPackageInfo failed", ex);
         }
+        return null;
     }
 
     public static ApplicationInfo getApplicationInfo(String packageName, long flags, int userId) {
         try {
-            return PackageManagerApis.getApplicationInfoNoThrow(packageName, flags, userId);
-        } catch (NoSuchMethodError e) {
-            try {
-                Object pm = getPackageManager();
-                if (sGetApplicationInfoMethod == null) {
-                    synchronized (Android17Compat.class) {
+            ApplicationInfo info = PackageManagerApis.getApplicationInfo(packageName, flags, userId);
+            if (info != null) return info;
+        } catch (Throwable ignored) {
+        }
+
+        try {
+            Object pm = getPackageManager();
+            if (pm == null) return null;
+            if (sGetApplicationInfoMethod == null) {
+                synchronized (Android17Compat.class) {
+                    if (sGetApplicationInfoMethod == null) {
+                        sGetApplicationInfoMethod = findMethod(pm, "getApplicationInfo", String.class, long.class);
                         if (sGetApplicationInfoMethod == null) {
-                            sGetApplicationInfoMethod = findMethod(pm, "getApplicationInfo", String.class, long.class);
+                            sGetApplicationInfoMethod = findMethod(pm, "getApplicationInfo", String.class, int.class);
                         }
                     }
                 }
-                if (sGetApplicationInfoMethod != null) {
-                    return (ApplicationInfo) invokeMethod(pm, sGetApplicationInfoMethod, packageName, flags, userId);
-                }
-            } catch (Throwable ex) {
-                Log.e(TAG, "Android 17 fallback for getApplicationInfo failed", ex);
             }
-            return null;
+            if (sGetApplicationInfoMethod != null) {
+                Object flagArg = sGetApplicationInfoMethod.getParameterTypes()[1] == long.class ? flags : (int) flags;
+                ApplicationInfo info = (ApplicationInfo) invokeWithUserAndDevice(pm, sGetApplicationInfoMethod, new Object[]{packageName, flagArg}, userId);
+                if (info != null) return info;
+            }
+        } catch (Throwable ex) {
+            Log.e(TAG, "Fallback for getApplicationInfo failed", ex);
         }
+
+        PackageInfo pi = getPackageInfo(packageName, flags, userId);
+        return pi != null ? pi.applicationInfo : null;
+    }
+
+    public static List<String> getPackagesForUidNoThrow(int uid) {
+        return PackageManagerApis.getPackagesForUidNoThrow(uid);
     }
 
     public static int checkPermission(String permissionName, String packageName, int userId) {
         try {
             return PermissionManagerApis.checkPermission(permissionName, packageName, userId);
-        } catch (NoSuchMethodError e) {
-            try {
-                Object pm = getPermissionManager();
+        } catch (RemoteException e) {
+            return PackageManager.PERMISSION_DENIED;
+        } catch (Throwable ignored) {
+        }
+
+        try {
+            Object pm = getPermissionManager();
+            if (pm != null) {
                 if (sCheckPermissionMethod == null) {
                     synchronized (Android17Compat.class) {
                         if (sCheckPermissionMethod == null) {
@@ -105,93 +141,151 @@ public class Android17Compat {
                     }
                 }
                 if (sCheckPermissionMethod != null) {
-                    return (int) invokeMethod(pm, sCheckPermissionMethod, permissionName, packageName, userId);
+                    Object res = invokeWithUserAndDevice(pm, sCheckPermissionMethod, new Object[]{permissionName, packageName}, userId);
+                    if (res instanceof Integer) return (Integer) res;
                 }
-            } catch (Throwable ex) {
-                Log.e(TAG, "Android 17 fallback for checkPermission(String, String, int) failed", ex);
             }
-            return android.content.pm.PackageManager.PERMISSION_DENIED;
-        } catch (RemoteException e) {
-            return android.content.pm.PackageManager.PERMISSION_DENIED;
+        } catch (Throwable ex) {
+            Log.e(TAG, "Fallback for checkPermission(String, String, int) failed", ex);
         }
+
+        try {
+            Object pkgMgr = getPackageManager();
+            if (pkgMgr != null) {
+                Method pmCheck = findMethod(pkgMgr, "checkPermission", String.class, String.class);
+                if (pmCheck != null) {
+                    Object res = invokeWithUserAndDevice(pkgMgr, pmCheck, new Object[]{permissionName, packageName}, userId);
+                    if (res instanceof Integer) return (Integer) res;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return PackageManager.PERMISSION_DENIED;
     }
 
     public static int checkPermission(String permissionName, int uid) {
         try {
             return PermissionManagerApis.checkPermission(permissionName, uid);
-        } catch (NoSuchMethodError e) {
-            try {
-                Object pm = getPermissionManager();
+        } catch (RemoteException e) {
+            return PackageManager.PERMISSION_DENIED;
+        } catch (Throwable ignored) {
+        }
+
+        try {
+            Object pm = getPermissionManager();
+            if (pm != null) {
                 if (sCheckPermissionUidMethod == null) {
                     synchronized (Android17Compat.class) {
                         if (sCheckPermissionUidMethod == null) {
-                            sCheckPermissionUidMethod = findMethod(pm, "checkPermission", String.class, int.class);
+                            sCheckPermissionUidMethod = findMethod(pm, "checkUidPermission", int.class, String.class);
+                            if (sCheckPermissionUidMethod == null) {
+                                sCheckPermissionUidMethod = findMethod(pm, "checkUidPermission", String.class, int.class);
+                            }
+                            if (sCheckPermissionUidMethod == null) {
+                                sCheckPermissionUidMethod = findMethod(pm, "checkPermission", String.class, int.class);
+                            }
                         }
                     }
                 }
                 if (sCheckPermissionUidMethod != null) {
                     Class<?>[] paramTypes = sCheckPermissionUidMethod.getParameterTypes();
-                    if (paramTypes.length == 3 && paramTypes[1] == int.class && paramTypes[2] == int.class) {
-
-                        return (int) sCheckPermissionUidMethod.invoke(pm, permissionName, DEVICE_ID_DEFAULT, uid);
+                    Object res;
+                    if (paramTypes.length == 3 && paramTypes[0] == int.class && paramTypes[1] == String.class && paramTypes[2] == int.class) {
+                        res = unwrapInvoke(pm, sCheckPermissionUidMethod, uid, permissionName, DEVICE_ID_DEFAULT);
+                    } else if (paramTypes.length == 3 && paramTypes[0] == int.class && paramTypes[1] == String.class && paramTypes[2] == String.class) {
+                        res = unwrapInvoke(pm, sCheckPermissionUidMethod, uid, permissionName, PERSISTENT_DEVICE_ID_DEFAULT);
+                    } else if (paramTypes.length == 3 && paramTypes[0] == String.class && paramTypes[1] == int.class && paramTypes[2] == int.class) {
+                        res = unwrapInvoke(pm, sCheckPermissionUidMethod, permissionName, DEVICE_ID_DEFAULT, uid);
+                    } else if (paramTypes.length == 3 && paramTypes[0] == String.class && paramTypes[1] == String.class && paramTypes[2] == int.class) {
+                        res = unwrapInvoke(pm, sCheckPermissionUidMethod, permissionName, PERSISTENT_DEVICE_ID_DEFAULT, uid);
+                    } else if (paramTypes.length == 2 && paramTypes[0] == int.class) {
+                        res = unwrapInvoke(pm, sCheckPermissionUidMethod, uid, permissionName);
+                    } else {
+                        res = unwrapInvoke(pm, sCheckPermissionUidMethod, permissionName, uid);
                     }
-                    return (int) sCheckPermissionUidMethod.invoke(pm, permissionName, uid);
+                    if (res instanceof Integer) return (Integer) res;
                 }
-            } catch (Throwable ex) {
-                Log.e(TAG, "Android 17 fallback for checkPermission(String, int) failed", ex);
             }
-            return android.content.pm.PackageManager.PERMISSION_DENIED;
-        } catch (RemoteException e) {
-            return android.content.pm.PackageManager.PERMISSION_DENIED;
+        } catch (Throwable ex) {
+            Log.e(TAG, "Fallback for checkPermission(uid) failed", ex);
         }
+
+        try {
+            Object pkgMgr = getPackageManager();
+            if (pkgMgr != null) {
+                Method checkUid = findMethod(pkgMgr, "checkUidPermission", String.class, int.class);
+                if (checkUid != null) {
+                    Object res = unwrapInvoke(pkgMgr, checkUid, permissionName, uid);
+                    if (res instanceof Integer) return (Integer) res;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return PackageManager.PERMISSION_DENIED;
     }
 
-    public static void grantRuntimePermission(String packageName, String permissionName, int userId) throws android.os.RemoteException {
+    public static void grantRuntimePermission(String packageName, String permissionName, int userId) throws RemoteException {
         try {
             PermissionManagerApis.grantRuntimePermission(packageName, permissionName, userId);
-        } catch (NoSuchMethodError e) {
-            try {
-                Object pm = getPermissionManager();
-                if (sGrantRuntimePermissionMethod == null) {
-                    synchronized (Android17Compat.class) {
-                        if (sGrantRuntimePermissionMethod == null) {
-                            sGrantRuntimePermissionMethod = findMethod(pm, "grantRuntimePermission", String.class, String.class);
-                        }
+            return;
+        } catch (RemoteException e) {
+            throw e;
+        } catch (Throwable ignored) {
+        }
+
+        try {
+            Object pm = getPermissionManager();
+            if (pm == null) return;
+            if (sGrantRuntimePermissionMethod == null) {
+                synchronized (Android17Compat.class) {
+                    if (sGrantRuntimePermissionMethod == null) {
+                        sGrantRuntimePermissionMethod = findMethod(pm, "grantRuntimePermission", String.class, String.class);
                     }
                 }
-                if (sGrantRuntimePermissionMethod != null) {
-                    invokeMethod(pm, sGrantRuntimePermissionMethod, packageName, permissionName, userId);
-                }
-            } catch (Throwable ex) {
-                Log.e(TAG, "Android 17 fallback for grantRuntimePermission failed", ex);
             }
+            if (sGrantRuntimePermissionMethod != null) {
+                invokeWithUserAndDevice(pm, sGrantRuntimePermissionMethod, new Object[]{packageName, permissionName}, userId);
+            }
+        } catch (RemoteException e) {
+            throw e;
+        } catch (Throwable ex) {
+            Log.e(TAG, "Fallback for grantRuntimePermission failed", ex);
         }
     }
 
-    public static void revokeRuntimePermission(String packageName, String permissionName, int userId) throws android.os.RemoteException {
+    public static void revokeRuntimePermission(String packageName, String permissionName, int userId) throws RemoteException {
         try {
             PermissionManagerApis.revokeRuntimePermission(packageName, permissionName, userId);
-        } catch (NoSuchMethodError e) {
-            try {
-                Object pm = getPermissionManager();
-                if (sRevokeRuntimePermissionMethod == null) {
-                    synchronized (Android17Compat.class) {
-                        if (sRevokeRuntimePermissionMethod == null) {
-                            sRevokeRuntimePermissionMethod = findMethod(pm, "revokeRuntimePermission", String.class, String.class);
-                        }
+            return;
+        } catch (RemoteException e) {
+            throw e;
+        } catch (Throwable ignored) {
+        }
+
+        try {
+            Object pm = getPermissionManager();
+            if (pm == null) return;
+            if (sRevokeRuntimePermissionMethod == null) {
+                synchronized (Android17Compat.class) {
+                    if (sRevokeRuntimePermissionMethod == null) {
+                        sRevokeRuntimePermissionMethod = findMethod(pm, "revokeRuntimePermission", String.class, String.class);
                     }
                 }
-                if (sRevokeRuntimePermissionMethod != null) {
-                    Class<?>[] paramTypes = sRevokeRuntimePermissionMethod.getParameterTypes();
-                    if (paramTypes.length == 5 && paramTypes[4] == String.class) {
-                        sRevokeRuntimePermissionMethod.invoke(pm, packageName, permissionName, DEVICE_ID_DEFAULT, userId, "shizuku");
-                    } else {
-                        invokeMethod(pm, sRevokeRuntimePermissionMethod, packageName, permissionName, userId);
-                    }
-                }
-            } catch (Throwable ex) {
-                Log.e(TAG, "Android 17 fallback for revokeRuntimePermission failed", ex);
             }
+            if (sRevokeRuntimePermissionMethod != null) {
+                Class<?>[] paramTypes = sRevokeRuntimePermissionMethod.getParameterTypes();
+                if (paramTypes.length == 5 && paramTypes[2] == String.class && paramTypes[3] == int.class && paramTypes[4] == String.class) {
+                    unwrapInvoke(pm, sRevokeRuntimePermissionMethod, packageName, permissionName, PERSISTENT_DEVICE_ID_DEFAULT, userId, "shizuku");
+                } else if (paramTypes.length == 5 && paramTypes[2] == int.class && paramTypes[3] == int.class && paramTypes[4] == String.class) {
+                    unwrapInvoke(pm, sRevokeRuntimePermissionMethod, packageName, permissionName, DEVICE_ID_DEFAULT, userId, "shizuku");
+                } else {
+                    invokeWithUserAndDevice(pm, sRevokeRuntimePermissionMethod, new Object[]{packageName, permissionName}, userId);
+                }
+            }
+        } catch (RemoteException e) {
+            throw e;
+        } catch (Throwable ex) {
+            Log.e(TAG, "Fallback for revokeRuntimePermission failed", ex);
         }
     }
 
@@ -209,7 +303,7 @@ public class Android17Compat {
                         }
                     }
                     if (match) {
-                        if (bestMethod == null || paramTypes.length > bestMethod.getParameterTypes().length) {
+                        if (bestMethod == null || paramTypes.length < bestMethod.getParameterTypes().length) {
                             bestMethod = method;
                         }
                     }
@@ -219,28 +313,48 @@ public class Android17Compat {
         return bestMethod;
     }
 
-    private static Object invokeMethod(Object obj, Method method, Object... prefixArgs) throws Exception {
+    private static Object invokeWithUserAndDevice(Object obj, Method method, Object[] prefixArgs, int userId) throws Throwable {
         Class<?>[] paramTypes = method.getParameterTypes();
         Object[] args = new Object[paramTypes.length];
+        System.arraycopy(prefixArgs, 0, args, 0, Math.min(prefixArgs.length, paramTypes.length));
 
-        int prefixLen = prefixArgs.length - 1;
-        int userIdIdx = prefixArgs.length - 1;
-        Object userId = prefixArgs[userIdIdx];
-
-        if (paramTypes.length == prefixArgs.length + 1) {
-            System.arraycopy(prefixArgs, 0, args, 0, prefixLen);
-            args[prefixLen] = DEVICE_ID_DEFAULT;
-            args[prefixLen + 1] = userId;
-            for (int i = prefixLen + 2; i < paramTypes.length; i++) {
-                if (paramTypes[i] == int.class) args[i] = 0;
-                else if (paramTypes[i] == String.class) args[i] = null;
+        int remaining = paramTypes.length - prefixArgs.length;
+        if (remaining == 1) {
+            args[prefixArgs.length] = userId;
+        } else if (remaining >= 2) {
+            if (paramTypes[prefixArgs.length] == String.class && paramTypes[prefixArgs.length + 1] == int.class) {
+                // (..., String persistentDeviceId, int userId, ...)
+                args[prefixArgs.length] = PERSISTENT_DEVICE_ID_DEFAULT;
+                args[prefixArgs.length + 1] = userId;
+            } else if (paramTypes[prefixArgs.length] == int.class && paramTypes[prefixArgs.length + 1] == int.class) {
+                // (..., int deviceId, int userId, ...)
+                args[prefixArgs.length] = DEVICE_ID_DEFAULT;
+                args[prefixArgs.length + 1] = userId;
+            } else {
+                args[prefixArgs.length] = userId;
+                fillDefaults(paramTypes, args, prefixArgs.length + 1);
             }
-        } else {
-            System.arraycopy(prefixArgs, 0, args, 0, Math.min(prefixArgs.length, paramTypes.length));
-            for (int i = prefixArgs.length; i < paramTypes.length; i++) {
-                if (paramTypes[i] == int.class) args[i] = userId;
-            }
+            fillDefaults(paramTypes, args, prefixArgs.length + 2);
         }
-        return method.invoke(obj, args);
+        return unwrapInvoke(obj, method, args);
+    }
+
+    private static void fillDefaults(Class<?>[] paramTypes, Object[] args, int fromIndex) {
+        for (int i = fromIndex; i < paramTypes.length; i++) {
+            Class<?> pt = paramTypes[i];
+            if (pt == int.class) args[i] = 0;
+            else if (pt == long.class) args[i] = 0L;
+            else if (pt == boolean.class) args[i] = false;
+            else args[i] = null;
+        }
+    }
+
+    private static Object unwrapInvoke(Object obj, Method method, Object... args) throws Throwable {
+        try {
+            return method.invoke(obj, args);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause();
+            throw cause != null ? cause : e;
+        }
     }
 }

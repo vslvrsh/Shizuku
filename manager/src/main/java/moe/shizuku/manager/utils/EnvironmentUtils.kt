@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.SystemProperties
+import android.provider.Settings
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import com.topjohnwu.superuser.Shell
@@ -39,6 +40,20 @@ object EnvironmentUtils {
 
     fun isRooted(): Boolean {
         return Shell.getShell().isRoot
+    }
+
+    /**
+     * On Android 17+ (API 37+) and Android 18+, the framework redacts Settings.Global.ADB_ENABLED
+     * to 0 for non-privileged apps even when USB/Wireless Debugging is enabled.
+     */
+    fun isAdbEnabled(): Boolean {
+        val reported = try {
+            Settings.Global.getInt(appContext.contentResolver, Settings.Global.ADB_ENABLED, 0) > 0
+        } catch (_: Throwable) {
+            false
+        }
+        if (reported || getAdbTcpPort() > 0) return true
+        return Build.VERSION.SDK_INT >= 37
     }
 
     fun getAdbTcpPort(): Int {

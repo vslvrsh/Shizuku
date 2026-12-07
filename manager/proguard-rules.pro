@@ -61,6 +61,13 @@
 -keep public interface android.content.res.XmlResourceParser { *; }
 -keep public interface org.xmlpull.v1.** { *; }
 
+# HiddenApiHelper resolves HiddenApiBypass reflectively in both manager and server processes
+-keep class org.lsposed.hiddenapibypass.HiddenApiBypass {
+    public static boolean setHiddenApiExemptions(java.lang.String[]);
+    public static boolean addHiddenApiExemptions(java.lang.String[]);
+    public static java.util.List getDeclaredMethods(java.lang.Class);
+}
+
 -allowaccessmodification
 -repackageclasses rikka.shizuku
 -keepattributes SourceFile,LineNumberTable

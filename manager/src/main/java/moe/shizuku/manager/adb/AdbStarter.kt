@@ -66,21 +66,15 @@ object AdbStarter {
                 }
             }
         } finally {
-            if (context.checkSelfPermission(WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED)
-                Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 0)
+            AdbSettings.setWirelessDebuggingEnabled(context, false)
         }
     }
 
     suspend fun stopTcp(context: Context, port: Int) {
         runCatching {
-            val cr = context.contentResolver
-            if (context.checkSelfPermission(WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED) {
-                Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1)
-                Settings.Global.putLong(cr, "adb_allowed_connection_time", 0L)
-            }
-        
-            val adbEnabled = Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0)
-            if (adbEnabled == 0) throw IllegalStateException("ADB is not enabled")
+            AdbSettings.enableDebugging(context)
+
+            if (!EnvironmentUtils.isAdbEnabled()) throw IllegalStateException("ADB is not enabled")
 
             ShizukuStateMachine.set(ShizukuStateMachine.State.STOPPING)
             val key = AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
@@ -116,8 +110,7 @@ object AdbStarter {
             } catch (e: Exception) {
                 if (
                     attempt == maxAttempts ||
-                    e is CancellationException ||
-                    e is SocketTimeoutException
+                    e is CancellationException
                 ) throw e
                 delayTime += 1000
             }

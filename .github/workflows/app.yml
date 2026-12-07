@@ -15,6 +15,12 @@ on:
         required: false
         default: false
 
+      publish_release:
+        description: 'Publish GitHub Release'
+        type: boolean
+        required: false
+        default: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -33,17 +39,26 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           ref: ${{ inputs.prerelease && 'beta' || 'master' }}
           submodules: 'recursive'
           fetch-depth: 0
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Run Android 17 QPR / 18 Platform API Reflection Tests
+        run: |
+          test_classes="$(mktemp -d)"
+          trap 'rm -rf "$test_classes"' EXIT
+          javac -d "$test_classes" \
+            common/src/main/java/moe/shizuku/common/util/PlatformApiReflection.java \
+            common/src/test/java/moe/shizuku/common/util/PlatformApiReflectionTest.java
+          java -cp "$test_classes" moe.shizuku.common.util.PlatformApiReflectionTest
 
       - name: Validate Signing Config
         run: |
@@ -57,21 +72,20 @@ jobs:
         run: |
           echo KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }} > signing.properties
           echo KEYSTORE_ALIAS=${{ secrets.KEYSTORE_ALIAS }} >> signing.properties
-          echo KEYSTORE_ALIAS_PASSWORD='${{ secrets.KEYSTORE_ALIAS_PASSWORD }}' >> signing.properties
+          echo KEYSTORE_ALIAS_PASSWORD=${{ secrets.KEYSTORE_ALIAS_PASSWORD }} >> signing.properties
           echo KEYSTORE_FILE=../key.jks >> signing.properties
-          echo ${{ secrets.KEYSTORE }} | base64 --decode > key.jks
+          echo "$KEYSTORE" | base64 --decode > key.jks
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
-        with:
-          build-scan-publish: true
-          build-scan-terms-of-use-url: "https://gradle.com/terms-of-service"
-          build-scan-terms-of-use-agree: "yes"
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build with Gradle
         id: buildWithGradle
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
           echo 'org.gradle.caching=true' >> gradle.properties
           echo 'org.gradle.parallel=true' >> gradle.properties
 
@@ -105,19 +119,19 @@ jobs:
           echo "filePath=$RENAMED" >> $GITHUB_OUTPUT
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.buildWithGradle.outputs.artifactName }}
           path: ${{ steps.buildWithGradle.outputs.filePath }}
 
       - name: Attest Build Provenance
         if: ${{ success() && !inputs.debug }}
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@v2
         with:
           subject-path: manager/build/outputs/apk/release/*.apk
 
   release:
-    if: ${{ !inputs.debug }}
+    if: ${{ !inputs.debug && inputs.publish_release }}
     needs: [build]
     runs-on: ubuntu-latest
     permissions:
@@ -125,7 +139,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
@@ -134,20 +148,24 @@ jobs:
           VERSION="${{ needs.build.outputs.versionName }}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag "$VERSION" -m "Release version $VERSION"
-          git push origin "$VERSION"
+          git tag -f "$VERSION" -m "Release $VERSION"
+          git push -f origin "$VERSION"
 
       - name: Download Artifact
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v4
         with:
           name: ${{ needs.build.outputs.artifactName }}
           path: files
 
-      - name: Create Draft Release
+      - name: Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.build.outputs.versionName }}
         run: |
-          FLAGS="--draft"
+          FLAGS="--generate-notes"
           [ "${{ inputs.prerelease }}" = "true" ] && FLAGS="$FLAGS --prerelease"
-          gh release create "$RELEASE_VERSION" files/*.apk $FLAGS
+          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_VERSION" files/*.apk --clobber
+          else
+            gh release create "$RELEASE_VERSION" files/*.apk --title "Shizuku $RELEASE_VERSION" $FLAGS
+          fi

@@ -43,13 +43,19 @@ class AdbClient(private val host: String, private val port: Int, private val key
     private val outputStream get() = if (useTls) tlsOutputStream else plainOutputStream
 
     fun connect() {
-        val socket = Socket()
+        if (::socket.isInitialized) {
+            runCatching { socket.close() }
+        }
+        useTls = false
+        val newSocket = Socket()
+        this.socket = newSocket
         val address = InetSocketAddress(host, port)
-        socket.connect(address, 5000)
+        newSocket.connect(address, 5000)
+        newSocket.soTimeout = 10_000
 
-        socket.tcpNoDelay = true
-        plainInputStream = DataInputStream(socket.getInputStream())
-        plainOutputStream = DataOutputStream(socket.getOutputStream())
+        newSocket.tcpNoDelay = true
+        plainInputStream = DataInputStream(newSocket.getInputStream())
+        plainOutputStream = DataOutputStream(newSocket.getOutputStream())
 
         write(A_CNXN, A_VERSION, A_MAXDATA, "host::")
 
@@ -82,6 +88,10 @@ class AdbClient(private val host: String, private val port: Int, private val key
         }
 
         if (message.command != A_CNXN) error("not A_CNXN")
+        this.socket.soTimeout = 0
+        if (useTls && ::tlsSocket.isInitialized) {
+            tlsSocket.soTimeout = 0
+        }
     }
 
     fun command(cmd: String, listener: ((ByteArray) -> Unit)? = null) {
