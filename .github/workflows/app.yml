@@ -121,7 +121,7 @@ jobs:
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.buildWithGradle.outputs.artifactName }}
+          name: release-apk-bundle
           path: ${{ steps.buildWithGradle.outputs.filePath }}
 
       - name: Attest Build Provenance
@@ -154,7 +154,7 @@ jobs:
       - name: Download Artifact
         uses: actions/download-artifact@v4
         with:
-          name: ${{ needs.build.outputs.artifactName }}
+          name: release-apk-bundle
           path: files
 
       - name: Publish Release
